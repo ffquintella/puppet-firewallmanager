@@ -17,6 +17,9 @@ class firewallmanager (
 ) {
   include stdlib
 
+  # RedHat 10+ dropped iptables; use firewalld for that family instead.
+  $_use_firewalld = ($facts['os']['family'] == 'RedHat' and Integer($facts['os']['release']['major']) >= 10)
+
   # Only supported os so far
   if $facts['os']['family'] in ['RedHat', 'Debian'] {
     if $facts['os']['family'] == 'RedHat' {
@@ -26,29 +29,6 @@ class firewallmanager (
     }
 
     if $enabled {
-      Firewall {
-        before    => Class['firewallmanager::post'],
-        require   => Class['firewallmanager::pre'],
-      }
-
-      class { 'firewallmanager::pre':
-        allow_icmp      => $allow_icmp,
-        allow_localhost => $allow_localhost,
-        allow_sshd      => $allow_sshd,
-      }
-
-      class { 'firewallmanager::post':
-        block_default => $block_default,
-      }
-
-      resources { 'firewall':
-        purge => $purge ,
-      }
-
-      class { 'firewall':
-        ensure_v6 => 'stopped',
-      }
-
       $tmpports = lookup('frwRule::ports', Hash, 'deep', {})
       $tmpports2 = lookup('iptables::ports', Hash, 'deep', {})
 
@@ -56,54 +36,89 @@ class firewallmanager (
 
       $real_ports = deep_merge($ports, $tmpports_def)
 
-      $i = 100
-
-      $real_ports.each | String $cmd_port, Hash $proto_cmd| {
-        $i = $i + 1
-        $proto_cmd.each | String $protocol, String $command| {
-          if $command == 'allow' {
-            #notify {"Opening port:${cmd_port} proto:${protocol}": }
-            firewall { "${i} ${command} inbound port ${cmd_port} ${protocol}":
-              dport => $cmd_port,
-              proto => $protocol,
-              jump  => 'accept',
-            }
-          }
-          if $command == 'drop' {
-            #notify {"Dropping port:${cmd_port} proto:${protocol}": }
-            firewall { "${i} ${command} inbound port ${cmd_port} ${protocol}":
-              dport => $cmd_port,
-              proto => $protocol,
-              jump  => 'drop',
-            }
-          }
-        }
-      }
-
       $tmprules = lookup('frwRule::rules', Hash, 'deep', {})
 
       $real_rules = $tmprules
 
-      $rule_port = undef
-      $rule_protocol = undef
-      $rule_action = undef
-      $rule_source = undef
-      $rule_sourcemask = undef
-      $rule_destination = undef
-      $rule_destinationmask = undef
-      $rule_chain = undef
-      $rule_table = undef
+      if $_use_firewalld {
+        class { 'firewallmanager::firewalld':
+          allow_icmp      => $allow_icmp,
+          allow_localhost => $allow_localhost,
+          allow_sshd      => $allow_sshd,
+          block_default   => $block_default,
+          purge           => $purge,
+          ports           => $real_ports,
+          rules           => $real_rules,
+        }
+      } else {
+        Firewall {
+          before    => Class['firewallmanager::post'],
+          require   => Class['firewallmanager::pre'],
+        }
 
-      $z = 300
+        class { 'firewallmanager::pre':
+          allow_icmp      => $allow_icmp,
+          allow_localhost => $allow_localhost,
+          allow_sshd      => $allow_sshd,
+        }
 
-      $real_rules.each |String $rule_name, Hash $rule| {
-        $z = $z + 1
-        firewall { "${z} ${rule_name} action ${rule['action']}":
-          dport       => $rule['port'],
-          proto       => $rule['protocol'],
-          jump        => $rule['action'],
-          source      => "${rule['source']}/${rule['sourcemask']}",
-          destination => "${rule['destination']}/${rule['destinationmask']}",
+        class { 'firewallmanager::post':
+          block_default => $block_default,
+        }
+
+        resources { 'firewall':
+          purge => $purge ,
+        }
+
+        class { 'firewall':
+          ensure_v6 => 'stopped',
+        }
+
+        $i = 100
+
+        $real_ports.each | String $cmd_port, Hash $proto_cmd| {
+          $i = $i + 1
+          $proto_cmd.each | String $protocol, String $command| {
+            if $command == 'allow' {
+              #notify {"Opening port:${cmd_port} proto:${protocol}": }
+              firewall { "${i} ${command} inbound port ${cmd_port} ${protocol}":
+                dport => $cmd_port,
+                proto => $protocol,
+                jump  => 'accept',
+              }
+            }
+            if $command == 'drop' {
+              #notify {"Dropping port:${cmd_port} proto:${protocol}": }
+              firewall { "${i} ${command} inbound port ${cmd_port} ${protocol}":
+                dport => $cmd_port,
+                proto => $protocol,
+                jump  => 'drop',
+              }
+            }
+          }
+        }
+
+        $rule_port = undef
+        $rule_protocol = undef
+        $rule_action = undef
+        $rule_source = undef
+        $rule_sourcemask = undef
+        $rule_destination = undef
+        $rule_destinationmask = undef
+        $rule_chain = undef
+        $rule_table = undef
+
+        $z = 300
+
+        $real_rules.each |String $rule_name, Hash $rule| {
+          $z = $z + 1
+          firewall { "${z} ${rule_name} action ${rule['action']}":
+            dport       => $rule['port'],
+            proto       => $rule['protocol'],
+            jump        => $rule['action'],
+            source      => "${rule['source']}/${rule['sourcemask']}",
+            destination => "${rule['destination']}/${rule['destinationmask']}",
+          }
         }
       }
     }

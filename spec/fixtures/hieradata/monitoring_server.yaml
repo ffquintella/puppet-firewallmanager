@@ -1,0 +1,16 @@
+---
+# Monitoring server scenario: NRPE + custom monitoring ports
+frwRule::ports:
+  '5666':
+    tcp: 'allow'
+  '50000':
+    tcp: 'allow'
+  '50002':
+    tcp: 'allow'
+  '55001':
+    tcp: 'allow'
+  '55002':
+    tcp: 'allow'
+
+frwRule::rules: {}
+iptables::ports: {}

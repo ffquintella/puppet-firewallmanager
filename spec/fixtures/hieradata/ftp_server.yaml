@@ -1,0 +1,16 @@
+---
+# FTP server scenario: active FTP (20/21) + passive data ports
+frwRule::ports:
+  '20':
+    tcp: 'allow'
+    udp: 'allow'
+  '21':
+    tcp: 'allow'
+    udp: 'allow'
+  '50000':
+    tcp: 'allow'
+  '50001':
+    tcp: 'allow'
+
+frwRule::rules: {}
+iptables::ports: {}

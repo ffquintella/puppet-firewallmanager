@@ -1,4 +1,7 @@
 fixtures:
   forge_modules:
     firewall: 'puppetlabs-firewall'
+    firewalld: 'puppet-firewalld'
     stdlib: 'puppetlabs-stdlib'
+  symlinks:
+    augeas_core: '/opt/puppetlabs/puppet/vendor_modules/augeas_core'
