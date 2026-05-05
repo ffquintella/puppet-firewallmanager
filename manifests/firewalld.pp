@@ -42,14 +42,14 @@ class firewallmanager::firewalld (
       ensure   => present,
       zone     => $zone,
       family   => 'ipv4',
-      protocol => { 'value' => 'icmp' },
+      protocol => 'icmp',
       action   => 'accept',
     }
     firewalld_rich_rule { 'accept icmp ipv6':
       ensure   => present,
       zone     => $zone,
       family   => 'ipv6',
-      protocol => { 'value' => 'ipv6-icmp' },
+      protocol => 'ipv6-icmp',
       action   => 'accept',
     }
   }
