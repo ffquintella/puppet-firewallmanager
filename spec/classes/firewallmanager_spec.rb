@@ -90,13 +90,13 @@ describe 'firewallmanager' do
         is_expected.to contain_firewalld_rich_rule('accept icmp ipv4').with(
           zone:     'public',
           family:   'ipv4',
-          protocol: { 'value' => 'icmp' },
+          protocol: 'icmp',
           action:   'accept',
         )
         is_expected.to contain_firewalld_rich_rule('accept icmp ipv6').with(
           zone:     'public',
           family:   'ipv6',
-          protocol: { 'value' => 'ipv6-icmp' },
+          protocol: 'ipv6-icmp',
           action:   'accept',
         )
       end
