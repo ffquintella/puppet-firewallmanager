@@ -51,11 +51,6 @@ class firewallmanager (
           rules           => $real_rules,
         }
       } else {
-        Firewall {
-          before    => Class['firewallmanager::post'],
-          require   => Class['firewallmanager::pre'],
-        }
-
         class { 'firewallmanager::pre':
           allow_icmp      => $allow_icmp,
           allow_localhost => $allow_localhost,
@@ -82,17 +77,21 @@ class firewallmanager (
             if $command == 'allow' {
               #notify {"Opening port:${cmd_port} proto:${protocol}": }
               firewall { "${i} ${command} inbound port ${cmd_port} ${protocol}":
-                dport => $cmd_port,
-                proto => $protocol,
-                jump  => 'accept',
+                dport   => $cmd_port,
+                proto   => $protocol,
+                jump    => 'accept',
+                before  => Class['firewallmanager::post'],
+                require => Class['firewallmanager::pre'],
               }
             }
             if $command == 'drop' {
               #notify {"Dropping port:${cmd_port} proto:${protocol}": }
               firewall { "${i} ${command} inbound port ${cmd_port} ${protocol}":
-                dport => $cmd_port,
-                proto => $protocol,
-                jump  => 'drop',
+                dport   => $cmd_port,
+                proto   => $protocol,
+                jump    => 'drop',
+                before  => Class['firewallmanager::post'],
+                require => Class['firewallmanager::pre'],
               }
             }
           }
@@ -118,6 +117,8 @@ class firewallmanager (
             jump        => $rule['action'],
             source      => "${rule['source']}/${rule['sourcemask']}",
             destination => "${rule['destination']}/${rule['destinationmask']}",
+            before      => Class['firewallmanager::post'],
+            require     => Class['firewallmanager::pre'],
           }
         }
       }

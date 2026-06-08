@@ -1,23 +1,34 @@
 require 'spec_helper'
 
-describe 'firewallmanager' do
-  # ─────────────────────────────────────────────────────────────────
-  # Shared facts for a RedHat 10 node
-  # ─────────────────────────────────────────────────────────────────
-  let(:rhel10_base_facts) do
-    {
-      os: {
-        'family'  => 'RedHat',
-        'name'    => 'RedHat',
-        'release' => { 'major' => '10', 'full' => '10.0' },
-      },
-    }
-  end
+# ─────────────────────────────────────────────────────────────────
+# Detect the Regent (Artichoke) RSpec runner. Regent has no Hiera
+# engine — `lookup()` is stubbed to return the default — so the
+# Hiera-driven contexts below are skipped under Regent and only run
+# under full rspec-puppet (PDK/CI). The manifest's port-generation
+# logic is still exercised under Regent via the "inline ports
+# parameter" context, which feeds the data through class params.
+# ─────────────────────────────────────────────────────────────────
+REGENT = (Object.const_defined?(:RegentSpec) rescue false) # rubocop:disable Style/RescueModifier
 
+# ─────────────────────────────────────────────────────────────────
+# Shared facts for a RedHat 10 node.
+# Defined as a constant (not a `let`) so it resolves consistently
+# across nested describe blocks and inside other `let` blocks,
+# including under the Regent (Artichoke) RSpec runner.
+# ─────────────────────────────────────────────────────────────────
+RHEL10_BASE_FACTS = {
+  os: {
+    'family'  => 'RedHat',
+    'name'    => 'RedHat',
+    'release' => { 'major' => '10', 'full' => '10.0' },
+  },
+}.freeze
+
+describe 'firewallmanager' do
   # ─────────────────────────────────────────────────────────────────
   # Existing Debian baseline (keeps the original test working)
   # ─────────────────────────────────────────────────────────────────
-  describe 'on Debian (iptables path)' do
+  context 'on Debian (iptables path)' do
     test_on = {
       supported_os: [
         { 'operatingsystem' => 'Debian', 'operatingsystemrelease' => ['10'] },
@@ -37,8 +48,8 @@ describe 'firewallmanager' do
   # ─────────────────────────────────────────────────────────────────
   # RedHat 10 — firewalld path, no hiera data
   # ─────────────────────────────────────────────────────────────────
-  describe 'on RedHat 10 (firewalld path)' do
-    let(:facts) { rhel10_base_facts }
+  context 'on RedHat 10 (firewalld path)' do
+    let(:facts) { RHEL10_BASE_FACTS }
 
     context 'with defaults (disabled)' do
       it { is_expected.to compile }
@@ -172,14 +183,16 @@ describe 'firewallmanager' do
     end
   end
 
+  # Hiera-driven scenarios — only run under full rspec-puppet (Regent has no Hiera).
+  unless REGENT
   # ─────────────────────────────────────────────────────────────────
   # Scenario 1: monitoring server ports via hiera (frwRule::ports)
   # Ports: 5666/tcp, 50000/tcp, 50002/tcp, 55001/tcp, 55002/tcp
   # ─────────────────────────────────────────────────────────────────
-  describe 'on RedHat 10 — monitoring server ports from hiera' do
+  context 'on RedHat 10 — monitoring server ports from hiera' do
     let(:hiera_config) { 'spec/fixtures/hiera_firewalld.yaml' }
     let(:facts) do
-      rhel10_base_facts.merge(clientcert: 'monitoring_server')
+      RHEL10_BASE_FACTS.merge(clientcert: 'monitoring_server')
     end
     let(:params) { { enabled: true } }
 
@@ -250,10 +263,10 @@ describe 'firewallmanager' do
   # Scenario 2: FTP server ports via hiera (frwRule::ports)
   # Ports: 20/tcp+udp, 21/tcp+udp, 50000/tcp, 50001/tcp
   # ─────────────────────────────────────────────────────────────────
-  describe 'on RedHat 10 — FTP server ports from hiera' do
+  context 'on RedHat 10 — FTP server ports from hiera' do
     let(:hiera_config) { 'spec/fixtures/hiera_firewalld.yaml' }
     let(:facts) do
-      rhel10_base_facts.merge(clientcert: 'ftp_server')
+      RHEL10_BASE_FACTS.merge(clientcert: 'ftp_server')
     end
     let(:params) { { enabled: true } }
 
@@ -328,11 +341,12 @@ describe 'firewallmanager' do
       )
     end
   end
+  end # unless REGENT — end Hiera-driven scenarios
 
   # ─────────────────────────────────────────────────────────────────
   # Guard: RHEL 7 still uses iptables, not firewalld
   # ─────────────────────────────────────────────────────────────────
-  describe 'on RedHat 7 (iptables path — not firewalld)' do
+  context 'on RedHat 7 (iptables path — not firewalld)' do
     let(:facts) do
       {
         kernel: 'Linux',
