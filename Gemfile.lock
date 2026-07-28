@@ -68,7 +68,7 @@ GEM
       excon (>= 0.64.0)
       multi_json
     erubi (1.13.1)
-    excon (1.4.2)
+    excon (1.6.0)
       logger
     facter (4.10.0)
       hocon (~> 1.3)
